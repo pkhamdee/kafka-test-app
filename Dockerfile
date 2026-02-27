@@ -5,8 +5,8 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --production
 
-COPY server.js ./
-COPY public/ ./public/
+COPY --chown=node:node server.js ./
+COPY --chown=node:node public/ ./public/
 
 EXPOSE 3000
 
