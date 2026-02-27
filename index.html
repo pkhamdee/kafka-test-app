@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kafka Test Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface-hover: #1a1a25;
+      --border: #2a2a3a;
+      --text: #e4e4ef;
+      --text-dim: #7a7a8f;
+      --accent: #00e5a0;
+      --accent-dim: rgba(0, 229, 160, 0.1);
+      --red: #ff4d6a;
+      --red-dim: rgba(255, 77, 106, 0.1);
+      --orange: #ff9f43;
+      --blue: #4d9fff;
+      --purple: #a855f7;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 32px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, var(--accent), #00b380);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .header p {
+      color: var(--text-dim);
+      font-size: 14px;
+      margin-top: 2px;
+    }
+
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .status-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      transition: border-color 0.2s;
+    }
+
+    .status-card:hover { border-color: var(--accent); }
+
+    .status-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 8px;
+    }
+
+    .status-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.green { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .status-dot.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .status-dot.orange { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .panel-body { padding: 20px; }
+
+    .input-group { margin-bottom: 16px; }
+
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus, textarea:focus { border-color: var(--accent); }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    .btn-primary:hover { background: #00cc8e; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: var(--surface-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .btn-danger {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid transparent;
+    }
+    .btn-danger:hover { border-color: var(--red); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .messages-list {
+      max-height: 500px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .msg-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.15s;
+      animation: slideIn 0.2s ease-out;
+    }
+
+    .msg-item:hover { background: var(--surface-hover); }
+    .msg-item:last-child { border-bottom: none; }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .msg-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .msg-meta {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .msg-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text-dim);
+    }
+
+    .msg-tag.partition { color: var(--blue); }
+    .msg-tag.offset { color: var(--purple); }
+    .msg-tag.key { color: var(--orange); }
+    .msg-tag.time { color: var(--text-dim); }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-dim);
+    }
+
+    .empty-state p {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .cluster-info { margin-top: 24px; }
+
+    .broker-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .broker-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg);
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+    }
+
+    .broker-id {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .partition-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .partition-card {
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+    }
+
+    .partition-card .label { color: var(--text-dim); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .partition-card .value { margin-top: 4px; font-weight: 600; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      animation: toastIn 0.3s ease-out;
+      z-index: 999;
+    }
+
+    .toast.success { background: var(--accent); color: var(--bg); }
+    .toast.error { background: var(--red); color: white; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .refresh-btn {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+
+    .refresh-btn:hover { color: var(--accent); }
+    .spinning { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    function App() {
+      const [health, setHealth] = useState(null);
+      const [messages, setMessages] = useState([]);
+      const [msgInput, setMsgInput] = useState('');
+      const [keyInput, setKeyInput] = useState('');
+      const [batchCount, setBatchCount] = useState(10);
+      const [batchPrefix, setBatchPrefix] = useState('test-msg');
+      const [toast, setToast] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [refreshing, setRefreshing] = useState(false);
+      const pollRef = useRef(null);
+
+      const showToast = (msg, type = 'success') => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3000);
+      };
+
+      const fetchHealth = useCallback(async () => {
+        try {
+          const res = await fetch('/api/health');
+          const data = await res.json();
+          setHealth(data);
+        } catch (err) {
+          console.error('Health check failed:', err);
+        }
+      }, []);
+
+      const fetchMessages = useCallback(async () => {
+        try {
+          const res = await fetch('/api/messages');
+          const data = await res.json();
+          setMessages(data.messages);
+        } catch (err) {
+          console.error('Fetch messages failed:', err);
+        }
+      }, []);
+
+      useEffect(() => {
+        fetchHealth();
+        fetchMessages();
+        pollRef.current = setInterval(fetchMessages, 2000);
+        const healthInterval = setInterval(fetchHealth, 10000);
+        return () => {
+          clearInterval(pollRef.current);
+          clearInterval(healthInterval);
+        };
+      }, [fetchHealth, fetchMessages]);
+
+      const produce = async () => {
+        if (!msgInput.trim()) return;
+        setLoading(true);
+        try {
+          const res = await fetch('/api/produce', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: msgInput, key: keyInput || undefined })
+          });
+          const data = await res.json();
+          if (data.success) {
+            showToast('Message produced');
+            setMsgInput('');
+            setTimeout(fetchMessages, 500);
+          } else {
+            showToast(data.error, 'error');
+          }
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        setLoading(false);
+      };
+
+      const produceBatch = async () => {
+        setLoading(true);
+        try {
+          const res = await fetch('/api/produce-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ count: batchCount, prefix: batchPrefix })
+          });
+          const data = await res.json();
+          if (data.success) {
+            showToast(`${data.count} messages produced`);
+            setTimeout(fetchMessages, 1000);
+          } else {
+            showToast(data.error, 'error');
+          }
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        setLoading(false);
+      };
+
+      const clearMessages = async () => {
+        await fetch('/api/messages', { method: 'DELETE' });
+        setMessages([]);
+        showToast('Messages cleared');
+      };
+
+      const refreshAll = async () => {
+        setRefreshing(true);
+        await Promise.all([fetchHealth(), fetchMessages()]);
+        setTimeout(() => setRefreshing(false), 500);
+      };
+
+      const cluster = health?.cluster?.cluster;
+      const topicMeta = health?.cluster?.topicMetadata?.[0];
+
+      return (
+        <div className="app">
+          <div className="header">
+            <div className="header-icon">⚡</div>
+            <div>
+              <h1>Kafka Test Dashboard</h1>
+              <p>Produce &amp; consume messages · Monitor cluster health</p>
+            </div>
+          </div>
+
+          <div className="status-bar">
+            <div className="status-card">
+              <div className="status-label">Producer</div>
+              <div className="status-value">
+                <span className={`status-dot ${health?.kafka?.producer === 'connected' ? 'green' : 'red'}`}></span>
+                {health?.kafka?.producer || 'checking...'}
+              </div>
+            </div>
+            <div className="status-card">
+              <div className="status-label">Consumer</div>
+              <div className="status-value">
+                <span className={`status-dot ${health?.kafka?.consumer === 'connected' ? 'green' : 'red'}`}></span>
+                {health?.kafka?.consumer || 'checking...'}
+              </div>
+            </div>
+            <div className="status-card">
+              <div className="status-label">Brokers</div>
+              <div className="status-value">
+                <span className={`status-dot ${cluster?.brokers?.length >= 3 ? 'green' : 'orange'}`}></span>
+                {cluster?.brokers?.length || '...'} online
+              </div>
+            </div>
+            <div className="status-card">
+              <div className="status-label">Topic</div>
+              <div className="status-value">
+                <span className="status-dot green"></span>
+                {health?.kafka?.topic || '...'}
+              </div>
+            </div>
+            <div className="status-card">
+              <div className="status-label">Messages</div>
+              <div className="status-value">{messages.length}</div>
+            </div>
+          </div>
+
+          <div className="grid">
+            <div>
+              <div className="panel" style={{ marginBottom: 24 }}>
+                <div className="panel-header">
+                  <span className="panel-title">▸ Produce Message</span>
+                </div>
+                <div className="panel-body">
+                  <div className="input-group">
+                    <label>Message</label>
+                    <textarea
+                      value={msgInput}
+                      onChange={e => setMsgInput(e.target.value)}
+                      placeholder="Enter message content..."
+                      onKeyDown={e => { if (e.key === 'Enter' && e.metaKey) produce(); }}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label>Key (optional)</label>
+                    <input
+                      value={keyInput}
+                      onChange={e => setKeyInput(e.target.value)}
+                      placeholder="Message key for partitioning"
+                    />
+                  </div>
+                  <button className="btn btn-primary" onClick={produce} disabled={loading || !msgInput.trim()}>
+                    Send Message
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ marginBottom: 24 }}>
+                <div className="panel-header">
+                  <span className="panel-title">▸ Batch Produce</span>
+                </div>
+                <div className="panel-body">
+                  <div className="input-group">
+                    <label>Count</label>
+                    <input
+                      type="number"
+                      value={batchCount}
+                      onChange={e => setBatchCount(parseInt(e.target.value) || 1)}
+                      min="1"
+                      max="100"
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label>Prefix</label>
+                    <input
+                      value={batchPrefix}
+                      onChange={e => setBatchPrefix(e.target.value)}
+                      placeholder="Message prefix"
+                    />
+                  </div>
+                  <button className="btn btn-primary" onClick={produceBatch} disabled={loading}>
+                    Send {batchCount} Messages
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel cluster-info">
+                <div className="panel-header">
+                  <span className="panel-title">▸ Cluster Info</span>
+                  <button className="refresh-btn" onClick={refreshAll}>
+                    <span className={refreshing ? 'spinning' : ''}>↻</span>
+                  </button>
+                </div>
+                <div className="panel-body">
+                  {cluster ? (
+                    <>
+                      <div className="status-label" style={{ marginBottom: 8 }}>Brokers</div>
+                      <div className="broker-list">
+                        {cluster.brokers?.map(b => (
+                          <div key={b.nodeId} className="broker-item">
+                            <span><span className="broker-id">Broker {b.nodeId}</span></span>
+                            <span style={{ color: 'var(--text-dim)' }}>{b.host}:{b.port}</span>
+                            {b.nodeId === cluster.controller && (
+                              <span className="msg-tag" style={{ color: 'var(--accent)' }}>controller</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {topicMeta && (
+                        <>
+                          <div className="status-label" style={{ marginTop: 16, marginBottom: 8 }}>
+                            Partitions — {topicMeta.name}
+                          </div>
+                          <div className="partition-grid">
+                            {topicMeta.partitions?.map(p => (
+                              <div key={p.partitionId} className="partition-card">
+                                <div className="label">Partition {p.partitionId}</div>
+                                <div className="value">Leader: {p.leader}</div>
+                                <div style={{ color: 'var(--text-dim)', fontSize: 11, marginTop: 2 }}>
+                                  ISR: [{p.isr?.join(', ')}]
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ color: 'var(--text-dim)', fontFamily: 'JetBrains Mono', fontSize: 13 }}>
+                      Loading cluster info...
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="panel" style={{ height: '100%' }}>
+                <div className="panel-header">
+                  <span className="panel-title">▸ Consumed Messages ({messages.length})</span>
+                  <div className="btn-row">
+                    <button className="refresh-btn" onClick={fetchMessages}>
+                      <span className={refreshing ? 'spinning' : ''}>↻</span>
+                    </button>
+                    <button className="btn btn-danger" onClick={clearMessages} style={{ padding: '6px 12px', fontSize: 11 }}>
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                <div className="messages-list">
+                  {messages.length === 0 ? (
+                    <div className="empty-state">
+                      <p style={{ fontSize: 28, marginBottom: 12 }}>📭</p>
+                      <p>No messages yet</p>
+                      <p style={{ marginTop: 4, fontSize: 11 }}>Produce a message to see it here</p>
+                    </div>
+                  ) : (
+                    messages.map((m, i) => (
+                      <div key={`${m.partition}-${m.offset}-${i}`} className="msg-item">
+                        <div className="msg-value">{m.value}</div>
+                        <div className="msg-meta">
+                          <span className="msg-tag partition">P:{m.partition}</span>
+                          <span className="msg-tag offset">O:{m.offset}</span>
+                          {m.key && <span className="msg-tag key">K:{m.key}</span>}
+                          <span className="msg-tag time">
+                            {new Date(m.receivedAt).toLocaleTimeString()}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {toast && (
+            <div className={`toast ${toast.type}`}>{toast.msg}</div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
